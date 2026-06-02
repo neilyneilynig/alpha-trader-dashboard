@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Alpha Trader — $50K Portfolio Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"/>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet"/>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<style>
+:root {
+  --bg: #0a0e1a; --card: #0d1321; --border: #1e2a3a;
+  --green: #00d4aa; --red: #ff4560; --blue: #4361ee;
+  --yellow: #ffd700; --orange: #ff9f43; --text: #c0caf5;
+  --sub: #7982a9; --white: #e0e6f1;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; margin: 0; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* NAVBAR */
+.topbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 0 20px; height: 58px; display: flex; align-items: center; gap: 24px; position: sticky; top: 0; z-index: 100; }
+.topbar .brand { font-size: 18px; font-weight: 700; color: var(--green); letter-spacing: 1px; white-space: nowrap; }
+.topbar .brand span { color: var(--text); }
+.metric-chip { display: flex; flex-direction: column; align-items: center; min-width: 90px; }
+.metric-chip .label { font-size: 9px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; }
+.metric-chip .value { font-size: 14px; font-weight: 700; color: var(--white); }
+.metric-chip .value.up { color: var(--green); }
+.metric-chip .value.dn { color: var(--red); }
+.chip-divider { width: 1px; height: 32px; background: var(--border); }
+.refresh-btn { margin-left: auto; background: transparent; border: 1px solid var(--border); color: var(--sub); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; transition: all 0.2s; }
+.refresh-btn:hover { border-color: var(--green); color: var(--green); }
+.market-badge { font-size: 10px; padding: 2px 8px; border-radius: 12px; font-weight: 600; }
+.market-badge.OPEN { background: rgba(0,212,170,0.15); color: var(--green); border: 1px solid rgba(0,212,170,0.3); }
+.market-badge.CLOSED { background: rgba(255,69,96,0.12); color: var(--red); border: 1px solid rgba(255,69,96,0.3); }
+#clock { font-size: 11px; color: var(--sub); white-space: nowrap; }
+
+/* TABS */
+.tab-bar { background: var(--card); border-bottom: 1px solid var(--border); padding: 0 20px; display: flex; gap: 4px; }
+.tab-btn { background: transparent; border: none; color: var(--sub); padding: 12px 16px; cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: 0.3px; text-transform: uppercase; border-bottom: 2px solid transparent; transition: all 0.2s; }
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--green); border-bottom-color: var(--green); }
+.tab-btn i { margin-right: 6px; }
+
+/* MAIN */
+.main-content { padding: 20px; }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* CARDS */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+.card-title { font-size: 10px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.card-value { font-size: 26px; font-weight: 700; color: var(--white); }
+.card-sub { font-size: 11px; color: var(--sub); margin-top: 3px; }
+.card-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 12px; margin-top: 4px; }
+.card-badge.up { background: rgba(0,212,170,0.12); color: var(--green); }
+.card-badge.dn { background: rgba(255,69,96,0.12); color: var(--red); }
+.card-badge.neutral { background: rgba(255,215,0,0.12); color: var(--yellow); }
+
+/* TABLE */
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th { background: rgba(30,42,58,0.7); color: var(--sub); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 12px; text-align: right; font-weight: 600; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 1; }
+.data-table th:first-child { text-align: left; }
+.data-table td { padding: 10px 12px; text-align: right; border-bottom: 1px solid rgba(30,42,58,0.5); color: var(--text); font-size: 12px; transition: background 0.15s; }
+.data-table td:first-child { text-align: left; }
+.data-table tr:hover td { background: rgba(67,97,238,0.05); }
+.data-table .sym { font-weight: 700; color: var(--white); font-size: 13px; }
+.data-table .co { font-size: 10px; color: var(--sub); }
+.badge-market { font-size: 9px; padding: 1px 6px; border-radius: 8px; font-weight: 700; }
+.badge-market.US { background: rgba(67,97,238,0.2); color: #7a9df8; }
+.badge-market.EU { background: rgba(0,212,170,0.12); color: var(--green); }
+.badge-market.JP { background: rgba(255,69,96,0.12); color: #ff7a8a; }
+.up-cell { color: var(--green) !important; font-weight: 600; }
+.dn-cell { color: var(--red) !important; font-weight: 600; }
+
+/* METRIC TABLE */
+.metric-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(30,42,58,0.5); }
+.metric-row:last-child { border-bottom: none; }
+.metric-name { color: var(--sub); font-size: 12px; }
+.metric-val { font-weight: 700; font-size: 13px; color: var(--white); }
+
+/* SIGNAL BADGE */
+.sig-badge { font-size: 10px; padding: 3px 10px; border-radius: 12px; font-weight: 700; white-space: nowrap; }
+.sig-STRONG.BUY, .sig-STRONGBUY { background: rgba(0,212,170,0.2); color: var(--green); border: 1px solid rgba(0,212,170,0.4); }
+.sig-BUY { background: rgba(0,212,170,0.1); color: #7efcd9; border: 1px solid rgba(0,212,170,0.2); }
+.sig-NEUTRAL { background: rgba(255,215,0,0.1); color: var(--yellow); border: 1px solid rgba(255,215,0,0.2); }
+.sig-SELL { background: rgba(255,69,96,0.1); color: #ff8a9a; border: 1px solid rgba(255,69,96,0.2); }
+.sig-STRONG.SELL, .sig-STRONGSELL { background: rgba(255,69,96,0.2); color: var(--red); border: 1px solid rgba(255,69,96,0.4); }
+
+/* TRADE LOG */
+.trade-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+.trade-header { display: flex; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; transition: background 0.15s; }
+.trade-header:hover { background: rgba(67,97,238,0.05); }
+.trade-action-badge { font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 8px; text-transform: uppercase; letter-spacing: 1px; }
+.trade-action-badge.BUY { background: rgba(0,212,170,0.15); color: var(--green); border: 1px solid rgba(0,212,170,0.3); }
+.trade-action-badge.SELL { background: rgba(255,69,96,0.15); color: var(--red); border: 1px solid rgba(255,69,96,0.3); }
+.trade-sym-block .sym { font-size: 16px; font-weight: 800; color: var(--white); }
+.trade-sym-block .co { font-size: 11px; color: var(--sub); }
+.trade-meta { margin-left: auto; text-align: right; }
+.trade-meta .total { font-size: 15px; font-weight: 700; color: var(--yellow); }
+.trade-meta .detail { font-size: 10px; color: var(--sub); }
+.trade-reasoning { background: rgba(10,14,26,0.6); border-top: 1px solid var(--border); padding: 18px 22px; font-size: 12px; color: var(--text); line-height: 1.7; white-space: pre-wrap; font-family: 'Consolas', 'Monaco', monospace; display: none; max-height: 500px; overflow-y: auto; }
+.trade-item.expanded .trade-reasoning { display: block; }
+.chevron { transition: transform 0.2s; color: var(--sub); }
+.trade-item.expanded .chevron { transform: rotate(180deg); }
+
+/* LOADING */
+.loading-overlay { display: flex; align-items: center; justify-content: center; height: 200px; color: var(--sub); flex-direction: column; gap: 12px; }
+.spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--green); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* CHART AREA */
+.chart-container { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 8px; overflow: hidden; }
+.chart-placeholder { height: 200px; display: flex; align-items: center; justify-content: center; color: var(--sub); font-style: italic; }
+
+/* PROGRESS BAR */
+.risk-bar-wrap { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.risk-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s; }
+
+/* MARKETS */
+.market-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+.market-card .idx-name { font-size: 11px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; }
+.market-card .idx-price { font-size: 22px; font-weight: 700; color: var(--white); }
+.market-card .idx-chg { font-size: 13px; font-weight: 600; }
+
+/* SECTION HEADER */
+.section-header { font-size: 11px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.section-header i { color: var(--blue); }
+
+/* SELECT CONTROL */
+select.ctrl { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 7px 12px; border-radius: 7px; font-size: 12px; cursor: pointer; }
+select.ctrl:focus { outline: none; border-color: var(--blue); }
+select.ctrl option { background: var(--card); }
+
+/* GRID */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.g4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 16px; }
+@media (max-width: 1200px) { .g4 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px) { .g3, .g2 { grid-template-columns: 1fr; } }
+
+/* RSI GAUGE */
+.gauge-wrap { position: relative; height: 80px; }
+.gauge-label { position: absolute; bottom: 0; width: 100%; text-align: center; font-size: 20px; font-weight: 700; color: var(--white); }
+.gauge-sub { font-size: 10px; color: var(--sub); }
+
+.strength-bar { height: 8px; border-radius: 4px; background: linear-gradient(to right, #ff4560 0%, #ffd700 50%, #00d4aa 100%); position: relative; margin: 8px 0; }
+.strength-needle { position: absolute; width: 3px; height: 14px; background: white; top: -3px; border-radius: 2px; transform: translateX(-50%); transition: left 0.4s; }
+
+.scroll-table { max-height: 460px; overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="brand">⚡ ALPHA<span>TRADER</span></div>
+  <div class="chip-divider"></div>
+  <div class="metric-chip">
+    <div class="label">Portfolio</div>
+    <div class="value" id="top-total">—</div>
+  </div>
+  <div class="chip-divider"></div>
+  <div class="metric-chip">
+    <div class="label">Total P&amp;L</div>
+    <div class="value" id="top-pnl">—</div>
+  </div>
+  <div class="chip-divider"></div>
+  <div class="metric-chip">
+    <div class="label">P&amp;L %</div>
+    <div class="value" id="top-pnl-pct">—</div>
+  </div>
+  <div class="chip-divider"></div>
+  <div class="metric-chip">
+    <div class="label">Cash</div>
+    <div class="value" id="top-cash">—</div>
+  </div>
+  <div class="chip-divider"></div>
+  <div class="metric-chip">
+    <div class="label">Positions</div>
+    <div class="value" id="top-pos">—</div>
+  </div>
+  <div class="chip-divider"></div>
+  <span id="market-status" class="market-badge CLOSED">MARKET —</span>
+  <div id="clock" style="margin-left:8px;">—</div>
+  <button class="refresh-btn" onclick="refreshAll()"><i class="fas fa-sync-alt"></i> Refresh</button>
+</div>
+
+<!-- TAB BAR -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('overview',this)"><i class="fas fa-chart-pie"></i>Overview</button>
+  <button class="tab-btn" onclick="switchTab('holdings',this)"><i class="fas fa-briefcase"></i>Holdings</button>
+  <button class="tab-btn" onclick="switchTab('charts',this)"><i class="fas fa-chart-candlestick"></i>Charts</button>
+  <button class="tab-btn" onclick="switchTab('trades',this)"><i class="fas fa-list-ul"></i>Trade Log</button>
+  <button class="tab-btn" onclick="switchTab('risk',this)"><i class="fas fa-shield-alt"></i>Risk</button>
+  <button class="tab-btn" onclick="switchTab('markets',this)"><i class="fas fa-globe"></i>Markets</button>
+</div>
+
+<!-- MAIN -->
+<div class="main-content">
+
+  <!-- OVERVIEW TAB -->
+  <div id="tab-overview" class="tab-pane active">
+    <div class="g4" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title"><i class="fas fa-wallet" style="color:var(--blue)"></i> Total Portfolio</div>
+        <div class="card-value" id="ov-total">—</div>
+        <div class="card-sub">Initial: $50,000.00</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="fas fa-chart-line" style="color:var(--green)"></i> Unrealised P&amp;L</div>
+        <div class="card-value" id="ov-pnl">—</div>
+        <div class="card-badge" id="ov-pnl-badge">—</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="fas fa-coins" style="color:var(--yellow)"></i> Cash Reserve</div>
+        <div class="card-value" id="ov-cash">—</div>
+        <div class="card-sub" id="ov-cash-pct">— % of portfolio</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><i class="fas fa-layer-group" style="color:var(--orange)"></i> Positions</div>
+        <div class="card-value" id="ov-pos">—</div>
+        <div class="card-sub">Across US / EU / JP</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="section-header"><i class="fas fa-chart-area"></i>Portfolio Performance vs S&P 500</div>
+      <div id="chart-portfolio"><div class="loading-overlay"><div class="spinner"></div><span>Loading performance chart…</span></div></div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <div class="section-header"><i class="fas fa-chart-pie"></i>Sector Allocation</div>
+        <div id="chart-sector"><div class="loading-overlay"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
+        <div class="section-header"><i class="fas fa-globe"></i>Geographic Allocation</div>
+        <div id="chart-market"><div class="loading-overlay"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOLDINGS TAB -->
+  <div id="tab-holdings" class="tab-pane">
+    <div class="card" style="margin-bottom:16px;">
+      <div class="section-header"><i class="fas fa-briefcase"></i>Current Holdings <span id="holdings-refresh" style="margin-left:auto;color:var(--sub);font-size:10px;">—</span></div>
+      <div class="scroll-table">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Symbol / Company</th>
+              <th>Market</th>
+              <th>Sector</th>
+              <th>Shares</th>
+              <th>Avg Cost</th>
+              <th>Current</th>
+              <th>Day Chg</th>
+              <th>Value</th>
+              <th>P&amp;L ($)</th>
+              <th>P&amp;L (%)</th>
+              <th>Weight</th>
+              <th>Signal</th>
+            </tr>
+          </thead>
+          <tbody id="holdings-tbody"><tr><td colspan="12" style="text-align:center;padding:30px;color:var(--sub)"><div class="spinner" style="margin:auto"></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-header"><i class="fas fa-radar-chart"></i>Technical Signals Summary</div>
+      <div id="signals-grid" class="g4"><div class="loading-overlay"><div class="spinner"></div></div></div>
+    </div>
+  </div>
+
+  <!-- CHARTS TAB -->
+  <div id="tab-charts" class="tab-pane">
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        <div class="section-header" style="margin-bottom:0;border-bottom:none;"><i class="fas fa-chart-candlestick"></i>Technical Chart</div>
+        <select id="chart-symbol-sel" class="ctrl" onchange="loadStockChart()">
+          <option value="">Select stock…</option>
+        </select>
+        <select id="chart-period-sel" class="ctrl" onchange="loadStockChart()">
+          <option value="1mo">1 Month</option>
+          <option value="3mo">3 Months</option>
+          <option value="6mo" selected>6 Months</option>
+          <option value="1y">1 Year</option>
+          <option value="2y">2 Years</option>
+        </select>
+        <span id="chart-signal-display" style="margin-left:8px;"></span>
+      </div>
+      <div id="chart-stock"><div class="chart-placeholder">Select a stock above to load the chart</div></div>
+    </div>
+    <div class="card">
+      <div class="section-header"><i class="fas fa-info-circle"></i>Analysis for <span id="analysis-sym-label" style="color:var(--green)">—</span></div>
+      <div id="analysis-panel" class="g3">
+        <div style="color:var(--sub);grid-column:1/-1;text-align:center;padding:30px;">Select a stock to load analysis</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRADE LOG TAB -->
+  <div id="tab-trades" class="tab-pane">
+    <div style="margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+      <div class="section-header" style="margin-bottom:0;border-bottom:none;flex:1;"><i class="fas fa-list-ul"></i>Trade Log — Every Trade, Every Reason</div>
+      <span style="font-size:11px;color:var(--sub);">Click any trade to expand full reasoning</span>
+    </div>
+    <div id="trades-list"><div class="loading-overlay"><div class="spinner"></div><span>Loading trade history…</span></div></div>
+  </div>
+
+  <!-- RISK TAB -->
+  <div id="tab-risk" class="tab-pane">
+    <div class="g2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="section-header"><i class="fas fa-shield-alt"></i>Portfolio Risk Metrics</div>
+        <div id="risk-metrics-panel"><div class="loading-overlay"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
+        <div class="section-header"><i class="fas fa-table"></i>Position Risk Table</div>
+        <div class="scroll-table">
+          <table class="data-table">
+            <thead><tr>
+              <th>Symbol</th><th>Weight%</th><th>VaR 95%</th><th>VaR 99%</th><th>Max DD%</th><th>Sharpe</th><th>Vol%</th>
+            </tr></thead>
+            <tbody id="risk-table-body"><tr><td colspan="7" style="text-align:center;padding:20px;color:var(--sub)"><div class="spinner" style="margin:auto"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="section-header"><i class="fas fa-th"></i>Correlation Heatmap</div>
+      <div id="chart-correlation"><div class="loading-overlay"><div class="spinner"></div><span>Computing correlations…</span></div></div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <div class="section-header"><i class="fas fa-exclamation-triangle"></i>Value at Risk by Position</div>
+        <div id="chart-var"><div class="loading-overlay"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
+        <div class="section-header"><i class="fas fa-arrow-trend-down"></i>Drawdown by Position</div>
+        <div id="chart-drawdown"><div class="loading-overlay"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MARKETS TAB -->
+  <div id="tab-markets" class="tab-pane">
+    <div class="section-header"><i class="fas fa-globe"></i>Global Market Indices</div>
+    <div id="markets-grid" class="g3">
+      <div class="loading-overlay" style="grid-column:1/-1"><div class="spinner"></div><span>Fetching market data…</span></div>
+    </div>
+  </div>
+
+</div><!-- /main-content -->
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+let portfolioData = null;
+let tabLoaded = { overview: false, holdings: false, charts: false, trades: false, risk: false, markets: false };
+
+// ── Utilities ─────────────────────────────────────────────────────────────
+const fmt$ = v => '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt$K = v => '$' + (Math.abs(v) >= 1000 ? (v/1000).toFixed(1)+'K' : v.toFixed(2));
+const fmtPct = v => (v >= 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+const colorClass = v => v >= 0 ? 'up' : 'dn';
+const colorCell = v => v >= 0 ? 'up-cell' : 'dn-cell';
+
+async function api(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(`API error ${r.status}`);
+  return r.json();
+}
+
+// ── Clock + Market Status ─────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toUTCString().slice(0, 25);
+  const et = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const h = et.getHours(), m = et.getMinutes(), d = et.getDay();
+  const open = d > 0 && d < 6 && (h > 9 || (h === 9 && m >= 30)) && h < 16;
+  const el = document.getElementById('market-status');
+  el.textContent = open ? 'NYSE OPEN' : 'NYSE CLOSED';
+  el.className = 'market-badge ' + (open ? 'OPEN' : 'CLOSED');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Tab switching ─────────────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (!tabLoaded[name]) {
+    tabLoaded[name] = true;
+    if (name === 'holdings') loadHoldings();
+    else if (name === 'charts') initCharts();
+    else if (name === 'trades') loadTrades();
+    else if (name === 'risk') loadRisk();
+    else if (name === 'markets') loadMarkets();
+  }
+}
+
+// ── Refresh All ───────────────────────────────────────────────────────────
+async function refreshAll() {
+  const btn = document.querySelector('.refresh-btn');
+  btn.innerHTML = '<i class="fas fa-sync-alt fa-spin"></i> Refreshing…';
+  btn.disabled = true;
+  try {
+    await fetch('/api/refresh', { method: 'POST' });
+    tabLoaded = { overview: false, holdings: false, charts: false, trades: false, risk: false, markets: false };
+    tabLoaded.overview = true;
+    await loadOverview();
+    const activeTab = document.querySelector('.tab-btn.active');
+    const tabName = activeTab.textContent.trim().toLowerCase().replace(/[^a-z]/g,'');
+    if (tabName !== 'overview') {
+      const nameMap = { holdings:'holdings', charts:'charts', tradelog:'trades', risk:'risk', markets:'markets' };
+      for (const [k,v] of Object.entries(nameMap)) {
+        if (tabName.includes(k.slice(0,4))) { tabLoaded[v] = true; /* re-load */ break; }
+      }
+    }
+  } finally {
+    btn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh';
+    btn.disabled = false;
+  }
+}
+
+// ── Overview ──────────────────────────────────────────────────────────────
+async function loadOverview() {
+  try {
+    portfolioData = await api('/api/portfolio');
+    const d = portfolioData;
+
+    // Topbar
+    document.getElementById('top-total').textContent = fmt$(d.total_portfolio_value);
+    const pnlEl = document.getElementById('top-pnl');
+    pnlEl.textContent = (d.total_pnl >= 0 ? '+' : '') + fmt$(d.total_pnl);
+    pnlEl.className = 'value ' + colorClass(d.total_pnl);
+    const pctEl = document.getElementById('top-pnl-pct');
+    pctEl.textContent = fmtPct(d.total_pnl_pct);
+    pctEl.className = 'value ' + colorClass(d.total_pnl_pct);
+    document.getElementById('top-cash').textContent = fmt$(d.cash);
+    document.getElementById('top-pos').textContent = d.num_positions;
+
+    // Cards
+    document.getElementById('ov-total').textContent = fmt$(d.total_portfolio_value);
+    const pnl = document.getElementById('ov-pnl');
+    pnl.textContent = (d.total_pnl >= 0 ? '+' : '') + fmt$(d.total_pnl);
+    pnl.style.color = d.total_pnl >= 0 ? 'var(--green)' : 'var(--red)';
+    const badge = document.getElementById('ov-pnl-badge');
+    badge.textContent = fmtPct(d.total_pnl_pct);
+    badge.className = 'card-badge ' + colorClass(d.total_pnl_pct);
+    document.getElementById('ov-cash').textContent = fmt$(d.cash);
+    document.getElementById('ov-cash-pct').textContent = (d.cash / d.total_portfolio_value * 100).toFixed(1) + '% of portfolio';
+    document.getElementById('ov-pos').textContent = d.num_positions;
+
+    // Charts
+    loadPortfolioChart();
+    loadAllocationCharts();
+  } catch (e) {
+    console.error('Overview error:', e);
+  }
+}
+
+async function loadPortfolioChart() {
+  try {
+    const data = await api('/api/chart/portfolio');
+    if (data && data.data) {
+      Plotly.newPlot('chart-portfolio', data.data, data.layout, { responsive: true, displayModeBar: false });
+    }
+  } catch(e) { document.getElementById('chart-portfolio').innerHTML = '<div class="chart-placeholder">Chart unavailable</div>'; }
+}
+
+async function loadAllocationCharts() {
+  try {
+    const data = await api('/api/chart/allocation');
+    if (data.sector && data.sector.data) {
+      Plotly.newPlot('chart-sector', data.sector.data, data.sector.layout, { responsive: true, displayModeBar: false });
+    }
+    if (data.market && data.market.data) {
+      Plotly.newPlot('chart-market', data.market.data, data.market.layout, { responsive: true, displayModeBar: false });
+    }
+  } catch(e) { console.error('Allocation chart error:', e); }
+}
+
+// ── Holdings ──────────────────────────────────────────────────────────────
+async function loadHoldings() {
+  try {
+    if (!portfolioData) portfolioData = await api('/api/portfolio');
+    const holdings = portfolioData.holdings;
+    const total = portfolioData.total_portfolio_value;
+
+    document.getElementById('holdings-refresh').textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+    const tbody = document.getElementById('holdings-tbody');
+    tbody.innerHTML = '';
+    for (const h of holdings) {
+      const wt = (h.current_value / total * 100).toFixed(1);
+      const sigClass = 'sig-' + (h.signal || 'NEUTRAL').replace(' ', '');
+      const row = `<tr>
+        <td><div class="sym">${h.symbol}</div><div class="co">${h.company}</div></td>
+        <td><span class="badge-market ${h.market}">${h.market}</span></td>
+        <td style="color:var(--sub)">${h.sector}</td>
+        <td>${h.shares.toFixed(4)}</td>
+        <td>${fmt$(h.avg_cost)}</td>
+        <td style="color:var(--white);font-weight:600">${fmt$(h.current_price)}</td>
+        <td class="${colorCell(h.day_change_pct)}">${fmtPct(h.day_change_pct)}</td>
+        <td style="color:var(--yellow);font-weight:700">${fmt$(h.current_value)}</td>
+        <td class="${colorCell(h.pnl)}">${h.pnl >= 0 ? '+' : ''}${fmt$(h.pnl)}</td>
+        <td class="${colorCell(h.pnl_pct)}">${fmtPct(h.pnl_pct)}</td>
+        <td>
+          <div style="font-size:11px;color:var(--sub)">${wt}%</div>
+          <div class="risk-bar-wrap" style="width:60px"><div class="risk-bar-fill" style="width:${wt}%;background:var(--blue)"></div></div>
+        </td>
+        <td><span class="sig-badge ${sigClass}" id="sig-${h.symbol}">…</span></td>
+      </tr>`;
+      tbody.insertAdjacentHTML('beforeend', row);
+    }
+
+    // Load signals async
+    loadSignals(holdings);
+  } catch(e) { console.error('Holdings error:', e); }
+}
+
+async function loadSignals(holdings) {
+  try {
+    const sigs = await api('/api/signals');
+    for (const [sym, s] of Object.entries(sigs)) {
+      const el = document.getElementById('sig-' + sym);
+      if (el) {
+        el.textContent = s.signal;
+        el.className = 'sig-badge sig-' + s.signal.replace(' ', '');
+      }
+    }
+    renderSignalsGrid(sigs, holdings);
+  } catch(e) { console.error('Signals error:', e); }
+}
+
+function renderSignalsGrid(sigs, holdings) {
+  const grid = document.getElementById('signals-grid');
+  if (!grid) return;
+  const totalVal = portfolioData ? portfolioData.total_portfolio_value : 1;
+  grid.innerHTML = '';
+  for (const [sym, s] of Object.entries(sigs)) {
+    const h = holdings.find(x => x.symbol === sym) || {};
+    const sigClass = 'sig-' + s.signal.replace(' ', '');
+    grid.insertAdjacentHTML('beforeend', `
+      <div class="card" style="padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="font-size:15px;font-weight:800;color:var(--white)">${sym}</div>
+          <span class="sig-badge ${sigClass}">${s.signal}</span>
+        </div>
+        <div style="margin-bottom:6px">
+          <div class="strength-bar"><div class="strength-needle" style="left:${s.strength}%"></div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:10px;color:var(--sub)">
+          <span>RSI: <b style="color:${s.rsi > 70 ? 'var(--red)' : s.rsi < 30 ? 'var(--green)' : 'var(--text)'}">${s.rsi || '—'}</b></span>
+          <span>MACD: <b style="color:${s.macd_signal==='BULLISH'?'var(--green)':'var(--red)'}">${s.macd_signal||'—'}</b></span>
+          <span>SMA50: <b style="color:${s.above_sma50?'var(--green)':'var(--red)'}">${s.above_sma50?'Above':'Below'}</b></span>
+          <span>SMA200: <b style="color:${s.above_sma200?'var(--green)':'var(--red)'}">${s.above_sma200?'Above':'Below'}</b></span>
+        </div>
+      </div>`);
+  }
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────
+async function initCharts() {
+  if (!portfolioData) portfolioData = await api('/api/portfolio');
+  const sel = document.getElementById('chart-symbol-sel');
+  sel.innerHTML = '<option value="">Select stock…</option>';
+  for (const h of portfolioData.holdings) {
+    sel.insertAdjacentHTML('beforeend', `<option value="${h.symbol}">${h.symbol} — ${h.company}</option>`);
+  }
+  if (portfolioData.holdings.length > 0) {
+    sel.value = portfolioData.holdings[0].symbol;
+    loadStockChart();
+  }
+}
+
+async function loadStockChart() {
+  const sym = document.getElementById('chart-symbol-sel').value;
+  const period = document.getElementById('chart-period-sel').value;
+  if (!sym) return;
+  document.getElementById('chart-stock').innerHTML = '<div class="loading-overlay"><div class="spinner"></div><span>Fetching chart data for ' + sym + '…</span></div>';
+  document.getElementById('analysis-sym-label').textContent = sym;
+  try {
+    const [chartData, analysis] = await Promise.all([
+      api(`/api/chart/stock/${sym}?period=${period}`),
+      api(`/api/analysis/${sym}`)
+    ]);
+    if (chartData && chartData.data) {
+      Plotly.newPlot('chart-stock', chartData.data, chartData.layout, { responsive: true, displayModeBar: true, modeBarButtonsToRemove: ['pan2d','select2d','lasso2d'] });
+    }
+    renderAnalysis(analysis, sym);
+    const sigEl = document.getElementById('chart-signal-display');
+    sigEl.innerHTML = `<span class="sig-badge sig-${analysis.signal.replace(' ','')}">Signal: ${analysis.signal}</span>`;
+  } catch(e) {
+    document.getElementById('chart-stock').innerHTML = '<div class="chart-placeholder">Chart unavailable — ' + e.message + '</div>';
+  }
+}
+
+function renderAnalysis(a, sym) {
+  const panel = document.getElementById('analysis-panel');
+  const metrics = [
+    ['RSI (14)', a.rsi ? a.rsi.toFixed(1) : '—', a.rsi > 70 ? 'dn-cell' : a.rsi < 30 ? 'up-cell' : ''],
+    ['MACD Signal', a.macd_signal || '—', a.macd_signal === 'BULLISH' ? 'up-cell' : 'dn-cell'],
+    ['Above SMA 50', a.above_sma50 != null ? (a.above_sma50 ? 'YES ✓' : 'NO ✗') : '—', a.above_sma50 ? 'up-cell' : 'dn-cell'],
+    ['Above SMA 200', a.above_sma200 != null ? (a.above_sma200 ? 'YES ✓' : 'NO ✗') : '—', a.above_sma200 ? 'up-cell' : 'dn-cell'],
+    ['BB Position', a.bb_position != null ? a.bb_position.toFixed(1) + '%' : '—', ''],
+    ['Sharpe Ratio', a.sharpe != null ? a.sharpe.toFixed(2) : '—', a.sharpe > 1 ? 'up-cell' : a.sharpe < 0 ? 'dn-cell' : ''],
+    ['1Y Return', a.ytd_return != null ? fmtPct(a.ytd_return) : '—', a.ytd_return >= 0 ? 'up-cell' : 'dn-cell'],
+    ['VaR 95%', a.var_95 != null ? a.var_95.toFixed(2) + '%' : '—', 'dn-cell'],
+    ['Max Drawdown', a.max_drawdown != null ? '-' + a.max_drawdown.toFixed(1) + '%' : '—', 'dn-cell'],
+    ['Volatility', a.volatility != null ? a.volatility.toFixed(1) + '%' : '—', ''],
+    ['52W High', a.high_52w ? fmt$(a.high_52w) : '—', ''],
+    ['52W Low', a.low_52w ? fmt$(a.low_52w) : '—', ''],
+  ];
+  panel.innerHTML = metrics.map(([n, v, cls]) =>
+    `<div class="card" style="padding:12px">
+      <div style="font-size:10px;color:var(--sub);margin-bottom:4px">${n}</div>
+      <div style="font-size:16px;font-weight:700" class="${cls}">${v}</div>
+    </div>`
+  ).join('');
+}
+
+// ── Trades ────────────────────────────────────────────────────────────────
+async function loadTrades() {
+  try {
+    const trades = await api('/api/trades');
+    const list = document.getElementById('trades-list');
+    list.innerHTML = '';
+    if (!trades.length) {
+      list.innerHTML = '<div style="color:var(--sub);text-align:center;padding:40px">No trades yet</div>';
+      return;
+    }
+    for (const t of trades) {
+      const dt = t.timestamp ? new Date(t.timestamp).toLocaleString() : '—';
+      list.insertAdjacentHTML('beforeend', `
+        <div class="trade-item" id="trade-${t.id}">
+          <div class="trade-header" onclick="toggleTrade(${t.id})">
+            <span class="trade-action-badge ${t.action}">${t.action}</span>
+            <div class="trade-sym-block">
+              <div class="sym">${t.symbol}</div>
+              <div class="co">${t.company || ''}</div>
+            </div>
+            <span class="badge-market ${t.market || ''}" style="font-size:10px">${t.market || ''}</span>
+            <span style="font-size:10px;color:var(--sub);margin-left:4px">${t.sector || ''}</span>
+            <div style="flex:1"></div>
+            <div style="text-align:right;margin-right:12px;font-size:11px;color:var(--sub)">
+              <div>${t.shares.toFixed(4)} shares @ ${fmt$(t.price)}</div>
+              <div style="color:var(--sub)">${dt}</div>
+            </div>
+            <div class="trade-meta">
+              <div class="total">${fmt$(t.total_value)}</div>
+              <div class="detail">Cash after: ${t.cash_after ? fmt$(t.cash_after) : '—'}</div>
+            </div>
+            <i class="fas fa-chevron-down chevron" style="margin-left:12px"></i>
+          </div>
+          <div class="trade-reasoning">${escapeHtml(t.reasoning || 'No reasoning recorded.')}</div>
+        </div>`);
+    }
+  } catch(e) { document.getElementById('trades-list').innerHTML = `<div style="color:var(--red);padding:20px">Error: ${e.message}</div>`; }
+}
+
+function toggleTrade(id) {
+  document.getElementById('trade-' + id).classList.toggle('expanded');
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Risk ──────────────────────────────────────────────────────────────────
+async function loadRisk() {
+  try {
+    const [riskData, corrData, varData, ddData] = await Promise.all([
+      api('/api/risk'),
+      api('/api/chart/correlation'),
+      api('/api/chart/var'),
+      api('/api/chart/drawdown'),
+    ]);
+
+    renderRiskMetrics(riskData.portfolio_metrics || {});
+    renderRiskTable(riskData.position_risks || []);
+
+    if (corrData && corrData.data) Plotly.newPlot('chart-correlation', corrData.data, corrData.layout, { responsive:true, displayModeBar:false });
+    else document.getElementById('chart-correlation').innerHTML = '<div class="chart-placeholder">Correlation data unavailable</div>';
+
+    if (varData && varData.data) Plotly.newPlot('chart-var', varData.data, varData.layout, { responsive:true, displayModeBar:false });
+    if (ddData && ddData.data) Plotly.newPlot('chart-drawdown', ddData.data, ddData.layout, { responsive:true, displayModeBar:false });
+  } catch(e) { console.error('Risk error:', e); }
+}
+
+function renderRiskMetrics(m) {
+  const el = document.getElementById('risk-metrics-panel');
+  if (!m || Object.keys(m).length === 0) {
+    el.innerHTML = '<div style="color:var(--sub);padding:20px">Computing… may take a moment</div>';
+    return;
+  }
+  const metrics = [
+    ['Sharpe Ratio', m.sharpe_ratio?.toFixed(3), 'Higher is better (>1 = excellent)', m.sharpe_ratio >= 1 ? 'var(--green)' : m.sharpe_ratio >= 0 ? 'var(--yellow)' : 'var(--red)'],
+    ['Sortino Ratio', m.sortino_ratio?.toFixed(3), 'Penalises only downside vol', m.sortino_ratio >= 1 ? 'var(--green)' : 'var(--yellow)'],
+    ['Annual Return', m.annual_return_pct?.toFixed(2) + '%', 'Estimated annualised return', m.annual_return_pct >= 0 ? 'var(--green)' : 'var(--red)'],
+    ['Volatility', m.volatility_pct?.toFixed(2) + '%', 'Annualised standard deviation', 'var(--text)'],
+    ['Beta vs S&P 500', m.beta?.toFixed(3), '<1 = defensive, >1 = aggressive', m.beta > 1.2 ? 'var(--red)' : m.beta < 0.8 ? 'var(--green)' : 'var(--yellow)'],
+    ['Max Drawdown', m.max_drawdown_pct?.toFixed(2) + '%', 'Worst peak-to-trough decline', 'var(--red)'],
+    ['VaR 95% (Daily)', m.var_95_pct?.toFixed(3) + '%', '5% chance of losing more than this in one day', 'var(--orange)'],
+    ['VaR 99% (Daily)', m.var_99_pct?.toFixed(3) + '%', '1% chance of losing more than this in one day', 'var(--red)'],
+    ['CVaR 95%', m.cvar_95_pct?.toFixed(3) + '%', 'Expected loss beyond VaR 95%', 'var(--red)'],
+    ['Calmar Ratio', m.calmar_ratio?.toFixed(3), 'Annual return / Max Drawdown', m.calmar_ratio >= 1 ? 'var(--green)' : 'var(--yellow)'],
+  ];
+  el.innerHTML = metrics.map(([n, v, desc, col]) => `
+    <div class="metric-row">
+      <div>
+        <div class="metric-name">${n}</div>
+        <div style="font-size:9px;color:var(--border);margin-top:1px">${desc}</div>
+      </div>
+      <div class="metric-val" style="color:${col}">${v ?? '—'}</div>
+    </div>`).join('');
+}
+
+function renderRiskTable(rows) {
+  const tbody = document.getElementById('risk-table-body');
+  if (!rows.length) { tbody.innerHTML = '<tr><td colspan="7" style="color:var(--sub);text-align:center;padding:20px">No data</td></tr>'; return; }
+  tbody.innerHTML = rows.map(r => `<tr>
+    <td class="sym">${r.symbol}</td>
+    <td>${r.weight?.toFixed(1)}%</td>
+    <td class="dn-cell">${r.var_95?.toFixed(2)}%</td>
+    <td class="dn-cell">${r.var_99?.toFixed(2)}%</td>
+    <td class="dn-cell">${r.max_dd?.toFixed(1)}%</td>
+    <td class="${r.sharpe >= 1 ? 'up-cell' : r.sharpe >= 0 ? '' : 'dn-cell'}">${r.sharpe?.toFixed(2)}</td>
+    <td>${r.volatility?.toFixed(1)}%</td>
+  </tr>`).join('');
+}
+
+// ── Markets ───────────────────────────────────────────────────────────────
+async function loadMarkets() {
+  try {
+    const data = await api('/api/markets');
+    const grid = document.getElementById('markets-grid');
+    grid.innerHTML = '';
+    for (const [name, m] of Object.entries(data)) {
+      const up = m.change_pct >= 0;
+      grid.insertAdjacentHTML('beforeend', `
+        <div class="market-card">
+          <div class="idx-name">${name}</div>
+          <div class="idx-price">${Number(m.price).toLocaleString('en-US', {minimumFractionDigits:2})}</div>
+          <div class="idx-chg" style="color:${up ? 'var(--green)' : 'var(--red)'}">
+            ${up ? '▲' : '▼'} ${Math.abs(m.change).toFixed(2)} (${fmtPct(m.change_pct)})
+          </div>
+          <div style="font-size:9px;color:var(--sub);margin-top:4px">${m.symbol}</div>
+        </div>`);
+    }
+    if (!Object.keys(data).length) grid.innerHTML = '<div style="color:var(--sub);padding:20px;grid-column:1/-1">Market data unavailable</div>';
+  } catch(e) { document.getElementById('markets-grid').innerHTML = `<div style="color:var(--red);padding:20px;grid-column:1/-1">Error: ${e.message}</div>`; }
+}
+
+// ── Auto-refresh ──────────────────────────────────────────────────────────
+setInterval(() => {
+  tabLoaded.overview = false;
+  loadOverview().then(() => { tabLoaded.overview = true; });
+}, 5 * 60 * 1000);  // every 5 minutes
+
+// ── Init ──────────────────────────────────────────────────────────────────
+(async () => {
+  await loadOverview();
+  tabLoaded.overview = true;
+})();
+</script>
+</body>
+</html>
